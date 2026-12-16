@@ -1,5 +1,11 @@
 FROM openjdk:11.0.15-jdk
 
+# The image is Debian 11 (bullseye), whose packages have moved to Debian's archive:
+# deb.debian.org answers 404 for them, which failed every build since September.
+RUN printf '%s\n' \
+        'deb http://archive.debian.org/debian bullseye main' \
+        'deb http://archive.debian.org/debian-security bullseye-security main' \
+        > /etc/apt/sources.list
 RUN apt update
 RUN apt install wget git unzip maven tree -y
 

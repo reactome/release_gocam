@@ -45,19 +45,32 @@ pipeline{
                     sh "mkdir -p ${OUTPUT_DIR}"
                     sh "sudo rm ${OUTPUT_DIR}/* -rf"
                     sh "cp ${downloadPath}/biopax.zip ${OUTPUT_DIR}"
-                    // This is a very memory-intensive step, and as such it is necessary to stop unused services to get it to run to completion.
-                    sh "sudo service mysql stop"
-                    sh "sudo service tomcat stop"
-                    sh "cd /home/awright/gitroot/reactome_chatbot/ && docker compose down"
-                    sh "docker run --name $CONT_NAME -v \$(pwd)/${OUTPUT_DIR}:/reactome_gen $ECR_URL:latest"
-                    sh "mkdir -p ${downloadPath}/gocam"
-                    sh "sudo mv ${OUTPUT_DIR}/reacto-out/*.ttl ${downloadPath}/gocam/"
-                    sh "sudo chown -R www-data:reactome ${downloadPath}/gocam/"
-                    sh "cd ${downloadPath} && zip -r gocam.zip gocam/"
-                    sh "sudo rm -rf ${downloadPath}/gocam"
-                    sh "sudo service mysql start"
-                    sh "sudo service tomcat start"
-                    sh "cd /home/awright/gitroot/reactome_chatbot/ && docker compose up -d"
+                    // This is a very memory-intensive step, and as such it is necessary to stop the chatbot to get it to run to completion.
+                    // The chatbot's containers (compose project reactome_chatbot) are stopped and later started
+                    // again as they are, whichever folder they were started from: never `compose down`/`up`,
+                    // which would recreate them from whatever checkout the step happened to cd into.
+                    // Oldest first, so Postgres starts before the chats that use it.
+                    def chatbotContainers = ''
+                    try {
+                        chatbotContainers = sh(
+                            script: 'docker ps -q --filter label=com.docker.compose.project=reactome_chatbot | tac | tr "\\n" " "',
+                            returnStdout: true
+                        ).trim()
+                        if (chatbotContainers) {
+                            sh "docker stop ${chatbotContainers}"
+                        }
+                        sh "docker run --name $CONT_NAME -v \$(pwd)/${OUTPUT_DIR}:/reactome_gen $ECR_URL:latest"
+                        sh "mkdir -p ${downloadPath}/gocam"
+                        sh "sudo mv ${OUTPUT_DIR}/reacto-out/*.ttl ${downloadPath}/gocam/"
+                        sh "sudo chown -R www-data:reactome ${downloadPath}/gocam/"
+                        sh "cd ${downloadPath} && zip -r gocam.zip gocam/"
+                        sh "sudo rm -rf ${downloadPath}/gocam"
+                    } finally {
+                        // Whether or not the generation succeeded: the chatbot comes back either way.
+                        if (chatbotContainers) {
+                            sh "docker start ${chatbotContainers}"
+                        }
+                    }
                 }
             }
         }
