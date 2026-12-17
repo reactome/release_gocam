@@ -14,6 +14,12 @@ pipeline{
         CONT_NAME = 'gocam_container'
         CONT_ROOT = '/opt/release-go-cam-generator'
         OUTPUT_DIR = "gocam_output"
+        // The top-level pathways whose GO-CAM models curators have approved for
+        // publication, space separated. Every model is published in gocam/ and
+        // gocam.zip; gocam-metabolism.zip, which the website links, holds only
+        // the models under these. The website keeps the same list (its Pathway
+        // Browser's download tab, gocam.ts): change both together.
+        APPROVED_TOP_LEVEL_PATHWAYS = 'R-HSA-1430728' // Metabolism
     }
 
     stages{
@@ -60,11 +66,17 @@ pipeline{
                             sh "docker stop ${chatbotContainers}"
                         }
                         sh "docker run --name $CONT_NAME -v \$(pwd)/${OUTPUT_DIR}:/reactome_gen $ECR_URL:latest"
+                        // Run again for the same release, everything here is made afresh:
+                        // nothing left from the last run, and no archive appended to.
+                        sh "sudo rm -rf ${downloadPath}/gocam ${downloadPath}/gocam.zip ${downloadPath}/gocam-metabolism.zip"
                         sh "mkdir -p ${downloadPath}/gocam"
                         sh "sudo mv ${OUTPUT_DIR}/reacto-out/*.ttl ${downloadPath}/gocam/"
                         sh "sudo chown -R www-data:reactome ${downloadPath}/gocam/"
+                        // The folder stays: the website links each pathway's model in it.
                         sh "cd ${downloadPath} && zip -r gocam.zip gocam/"
-                        sh "sudo rm -rf ${downloadPath}/gocam"
+                        sh "./approved-models.sh ${downloadPath} ${APPROVED_TOP_LEVEL_PATHWAYS} > ${OUTPUT_DIR}/approved-models.txt"
+                        sh "test -s ${OUTPUT_DIR}/approved-models.txt"
+                        sh "cd ${downloadPath} && zip gocam-metabolism.zip -@ < ${env.WORKSPACE}/${OUTPUT_DIR}/approved-models.txt"
                     } finally {
                         // Whether or not the generation succeeded: the chatbot comes back either way.
                         if (chatbotContainers) {
