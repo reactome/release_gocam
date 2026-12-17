@@ -24,7 +24,7 @@ if [ ! -s "$relation" ]; then
 fi
 
 awk -F '\t' -v roots="$*" '
-    { children[$1] = children[$1] " " $2 }
+    { sub(/\r$/, "", $2); children[$1] = children[$1] " " $2 }
     END {
         n = split(roots, queue, " ")
         for (i = 1; i <= n; i++) seen[queue[i]] = 1

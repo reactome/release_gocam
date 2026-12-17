@@ -38,6 +38,15 @@ check "an approved pathway with no descendants and no model" \
     "" \
     "$(./approved-models.sh "$folder" R-HSA-404)"
 
+# A cycle ends; an approved pathway's own model counts; Windows line endings
+# read the same.
+printf 'R-HSA-1\tR-HSA-2\r\nR-HSA-2\tR-HSA-3\r\nR-HSA-3\tR-HSA-2\r\n' \
+    >"$folder/ReactomePathwaysRelation.txt"
+touch "$folder/gocam/R-HSA-1.ttl"
+check "a cycle, the approved pathway's own model and CRLF" \
+    "$(printf 'gocam/R-HSA-1.ttl\ngocam/R-HSA-2.ttl\ngocam/R-HSA-3.ttl')" \
+    "$(./approved-models.sh "$folder" R-HSA-1)"
+
 rm "$folder/ReactomePathwaysRelation.txt"
 if ./approved-models.sh "$folder" R-HSA-1 >/dev/null 2>&1; then
     echo "FAILED: a missing relation file is an error"
