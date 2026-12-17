@@ -15,6 +15,13 @@ permissions:
   contents: read
 
 jobs:
+    approved-models:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v4
+            - run: bash test/approved-models.test.sh
+
     docker-build:
         runs-on: ubuntu-latest
 
